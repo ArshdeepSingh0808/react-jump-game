@@ -3,14 +3,21 @@ import React, {useEffect , useRef , useState} from 'react';
 const GAME_WIDTH = 600;
 const GAME_HEIGHT = 250;
 const PLAYER_SIZE =50;
+const GRAVITY = 1500;
+const JUMP_VELOCITY = 520;
 
 export default function App() {
-    const [player , setPlayer] = useState ({ x:50, y:0});
+    const [player , setPlayer] = useState ({ x:50, y:0 , vy: 0, jumping: false});
     const keys = useRef({});
 
     useEffect(() =>{
         const down = (e) => {
             keys.current[e.code] = true
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault()
+                setPlayer(p => p.jumping ? p : {
+                    ...p , vy: JUMP_VELOCITY, jumping: true})
+            }
         }
         const up = (e) => {
             keys.current[e.code]= false
@@ -29,12 +36,23 @@ export default function App() {
         function loop(t){
             const dt = (t-last)/1000;
             last =t;
-            setPlayer(p => {
-                let x = p.x ;
+            setPlayer(prev => {
+                let {x , y , vy , jumping} = prev ;
                 if (keys.current['ArrowLeft']) x -= 200 * dt
                 if (keys.current['ArrowRight']) x += 200 * dt
                 x = Math.max(0, Math.min(GAME_WIDTH - PLAYER_SIZE, x));
-                return { ...p, x};
+                vy -= GRAVITY * dt;
+                y += vy * dt;
+                if (y<= 0 ) {
+                    y=0;
+                    vy=0;
+                    jumping=false
+                }
+                if (y > GAME_HEIGHT - PLAYER_SIZE) {
+                     y= GAME_HEIGHT - PLAYER_SIZE;
+                     vy=0
+                }
+                return { x, y, vy, jumping};
             })
             raf = requestAnimationFrame(loop)
         }
