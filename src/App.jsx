@@ -1,4 +1,3 @@
-import { set } from 'mongoose';
 import React, {useEffect , useRef , useState} from 'react';
 
 const GAME_WIDTH = 600;
@@ -14,6 +13,7 @@ export default function App() {
     const [player , setPlayer] = useState ({ x:50, y:0 , vy: 0, jumping: false});
     const [obstacles , setObstacles] = useState([]);
     const [score ,setScore] = useState (0);
+    const lastFrameRef = useRef(null)
     const keys = useRef({});
 
     useEffect(() => {
@@ -43,12 +43,16 @@ export default function App() {
         }
     } , [])
 
+    function rectIntersect(a,b){
+        return !(a.left>= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top)
+    }
+
     useEffect(() => {
         let animationFrame;
-        let last = performance.now();
         function loop(ts){
-            const dt = (ts-last)/1000;
-            last =ts;
+            if (!lastFrameRef.current) lastFrameRef.current = ts;
+            const dt = (ts-lastFrameRef.current)/1000;
+            lastFrameRef.current =ts;
             setPlayer(prev => {
                 let {x , y , vy , jumping} = prev ;
                 if (keys.current['ArrowLeft']) x -= 200 * dt
@@ -74,6 +78,50 @@ export default function App() {
                 }
                 next = next.filter(ob => ob.x > -OBSTACLE_WIDTH)
                 return next;
+            })
+            setObstacles(prev => {
+                let obs = prev.slice();
+                setPlayer(pl => {
+                    for (let ob of obs) {
+                        const obLeft = ob.x;
+                        const obRight = ob.x + OBSTACLE_WIDTH;
+                        const gapTop = ob.gapY;
+                        const gapBottom = ob.gapY + GAP_SIZE;
+                        const playerRect ={
+                            left: pl.x,
+                            right: pl.x + PLAYER_SIZE,
+                            top: GAME_HEIGHT - (pl.y + PLAYER_SIZE),
+                            bottom: GAME_HEIGHT - pl.y
+                        }
+                        const topRect = {
+                            left: obLeft,
+                            right: obRight,
+                            top: 0,
+                            bottom: gapTop
+                        }
+                        const bottomRect = {
+                            left: obLeft,
+                            right: obRight,
+                            top: gapBottom,
+                            bottom: GAME_HEIGHT
+                        }
+                        const collides = rectIntersect(playerRect, topRect) || rectIntersect(playerRect, bottomRect);
+                        if (collides) {
+                            setTimeout(() => {
+                                alert('Game Over! Score: ' + score  +'. The app will reload to restart.')
+                                window.location.reload()
+                            }, 10)
+                        }
+                    }
+                    return pl;
+                })
+                for (let ob of obs) {
+                    if (!ob.passed && (ob.x + OBSTACLE_WIDTH) < player.x) {
+                        ob.passed = true;
+                        setScore(s => s + 1);
+                    }
+                }
+                return obs;
             })
             animationFrame = requestAnimationFrame(loop);
         }
@@ -106,7 +154,7 @@ export default function App() {
                     </div>
                 ))}
             </div>
-            <div classname='hud'>Score: <strong>0</strong></div>
+            <div classname='hud'>Score: <strong>{score}</strong></div>
             <div className='instructions'>
                 <p>Controls: ArrowLeft / ArrowRight to move, Space / ArrowUp to jump.</p>
             </div>
