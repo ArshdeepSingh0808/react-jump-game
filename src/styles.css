@@ -22,6 +22,7 @@ body {
     background: #fff;
     border: 3px solid #333;
     overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
 }
 
 .player {
@@ -40,6 +41,14 @@ body {
 .pipe {
     position: absolute;
     background: #228B22;
+}
+
+.pipe.top {
+    top:0
+}
+
+.pipe.bottom {
+    bottom: 0;
 }
 
 .hud {
