@@ -1,3 +1,4 @@
+import { set } from 'mongoose';
 import React, {useEffect , useRef , useState} from 'react';
 
 const GAME_WIDTH = 600;
@@ -5,10 +6,22 @@ const GAME_HEIGHT = 250;
 const PLAYER_SIZE =50;
 const GRAVITY = 1500;
 const JUMP_VELOCITY = 520;
+const OBSTACLE_WIDTH = 60;
+const OBSTACLE_SPEED = 220;
+const GAP_SIZE =100;
 
 export default function App() {
     const [player , setPlayer] = useState ({ x:50, y:0 , vy: 0, jumping: false});
+    const [obstacles , setObstacles] = useState([]);
+    const [score ,setScore] = useState (0);
     const keys = useRef({});
+
+    useEffect(() => {
+        setObstacles([
+            { x: GAME_WIDTH +200 , gapY: 60 + Math.random() * (GAME_HEIGHT -GAP_SIZE-120), passed: false},
+            { x: GAME_WIDTH + 600 , gapY: 60 + Math.random() * (GAME_HEIGHT -GAP_SIZE-120), passed: false}
+        ])
+    },[])
 
     useEffect(() =>{
         const down = (e) => {
@@ -31,11 +44,11 @@ export default function App() {
     } , [])
 
     useEffect(() => {
-        let raf;
+        let animationFrame;
         let last = performance.now();
-        function loop(t){
-            const dt = (t-last)/1000;
-            last =t;
+        function loop(ts){
+            const dt = (ts-last)/1000;
+            last =ts;
             setPlayer(prev => {
                 let {x , y , vy , jumping} = prev ;
                 if (keys.current['ArrowLeft']) x -= 200 * dt
@@ -54,11 +67,19 @@ export default function App() {
                 }
                 return { x, y, vy, jumping};
             })
-            raf = requestAnimationFrame(loop)
+            setObstacles (prev => {
+                let next = prev.map(ob => ({ ...ob, x: ob.x - OBSTACLE_SPEED * dt}))
+                if (next.length === 0 || next[next.length -1 ].x < GAME_WIDTH-300) {
+                    next.push({ x: GAME_WIDTH+100 , gapY: 40+Math.random() * (GAME_HEIGHT -GAP_SIZE-80), passed: false})
+                }
+                next = next.filter(ob => ob.x > -OBSTACLE_WIDTH)
+                return next;
+            })
+            animationFrame = requestAnimationFrame(loop);
         }
-        raf = requestAnimationFrame(loop)
-        return () => cancelAnimationFrame(raf)
-    } , [])
+        animationFrame = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(animationFrame);
+    },[])
 
     return (
         <div className='page'>
@@ -71,6 +92,19 @@ export default function App() {
                     left: player.x, bottom: player.y, 
                     width: PLAYER_SIZE, height: PLAYER_SIZE
                 }} />
+                {obstacles.map((ob,i) => (
+                    <div key={i} className='obstacle-group' style={{left: ob.x}}>
+                        <div className='pipe top' style={{
+                            height: ob.gapY,
+                            width: OBSTACLE_WIDTH
+                        }} />
+                        <div className='pipe bottom' style={{
+                            top: ob.gapY + GAP_SIZE,
+                            height: GAME_HEIGHT - (ob.gapY + GAP_SIZE),
+                            width: OBSTACLE_WIDTH
+                        }} />
+                    </div>
+                ))}
             </div>
             <div classname='hud'>Score: <strong>0</strong></div>
             <div className='instructions'>
